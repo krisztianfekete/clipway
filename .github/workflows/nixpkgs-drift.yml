@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [ nixos-25.11, nixos-26.05, nixos-unstable ]
+        channel: [ nixos-26.05, nixos-26.11, nixos-unstable ]
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31
@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        channel: [ nixos-25.11, nixos-26.05, nixos-unstable ]
+        channel: [ nixos-26.05, nixos-26.11, nixos-unstable ]
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v31

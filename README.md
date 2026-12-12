@@ -88,7 +88,7 @@ On Arch there is an AUR package, [open-vm-tools-clipway](https://aur.archlinux.o
 
 If you run it somewhere not listed, an issue saying so (working or not) helps.
 
-CI evaluates the flake daily and builds the patch weekly against `nixos-25.11`, `nixos-26.05` and `nixos-unstable`, so an `open-vm-tools` bump shows up here before it reaches a release channel. The build also checks that the Wayland backend actually made it into `libdndcp.so`, since a patch can apply with fuzz and still miss.
+CI evaluates the flake daily and builds the patch weekly against `nixos-26.05`, `nixos-26.11` and `nixos-unstable`, so an `open-vm-tools` bump shows up here before it reaches a release channel. The build also checks that the Wayland backend actually made it into `libdndcp.so`, since a patch can apply with fuzz and still miss.
 
 If you edit the patch: the `Makefile.am` hunk anchors on the `if LINUX` block and adds the sources at the top level on purpose. 13.1.0 moved the X11 sources into `HAVE_GTK4` branches, and anchoring there would drop the backend on some builds.
 
