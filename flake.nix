@@ -17,7 +17,7 @@
       # into HAVE_GTK4 branches. If nixpkgs moves off every version listed here
       # the patch needs rebasing; checks.<system>.patch-target enforces it,
       # including against floating channels via --override-input.
-      patchTargetVersions = [ "13.0.5" "13.1.0" ];
+      patchTargetVersions = [ "13.0.5" "13.1.0" "13.1.10" ];
     in
     {
       # Patch open-vm-tools with the Wayland clipboard backend.
