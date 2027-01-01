@@ -1,0 +1,93 @@
+#!/bin/sh
+#
+# Launch the open-vm-tools user daemon (vmtoolsd -n vmusr) inside a Wayland
+# session without connecting to X.
+#
+# On stock open-vm-tools 13.1.10, vmtoolsd -n vmusr requires its environment
+# through --envFd. Normally vmware-user-suid-wrapper builds that blob, but it
+# does not accept a custom --plugin-path and loads every stock vmusr plugin.
+# This wrapper builds the same length-prefixed, NUL-separated environment blob
+# and forwards all remaining arguments to vmtoolsd.
+#
+# Usage:
+#   clipway-vmusr --plugin-path ~/.local/lib/clipway [--config tools.conf ...]
+#
+set -eu
+
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR="$RUNTIME_DIR"
+
+VMTOOLSD="${CLIPWAY_VMTOOLSD:-/usr/bin/vmtoolsd}"
+if [ ! -x "$VMTOOLSD" ]; then
+    echo "clipway-vmusr: vmtoolsd not found or not executable: $VMTOOLSD" >&2
+    exit 1
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "clipway-vmusr: python3 is required" >&2
+    exit 1
+fi
+
+# Force the Wayland backend selection in the dndcp plugin.
+unset DISPLAY
+export XDG_SESSION_TYPE=wayland
+
+exec python3 - "$VMTOOLSD" "$@" <<'PY'
+import os
+import shutil
+import struct
+import sys
+import tempfile
+from pathlib import Path
+
+vmtoolsd = sys.argv[1]
+extra_args = sys.argv[2:]
+env = dict(os.environ)
+runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+env["XDG_RUNTIME_DIR"] = runtime
+
+if not env.get("WAYLAND_DISPLAY"):
+    candidates = [
+        path
+        for path in Path(runtime).glob("wayland-*")
+        if not path.name.endswith("-restricted")
+        and not path.name.endswith(".lock")
+        and path.is_socket()
+    ]
+    if candidates:
+        env["WAYLAND_DISPLAY"] = max(candidates, key=lambda p: p.stat().st_mtime).name
+
+display = env.get("WAYLAND_DISPLAY")
+if not display:
+    print(f"clipway-vmusr: no Wayland socket found in {runtime}", file=sys.stderr)
+    sys.exit(1)
+socket_path = Path(runtime) / display
+if not socket_path.exists():
+    print(f"clipway-vmusr: Wayland socket does not exist: {socket_path}", file=sys.stderr)
+    sys.exit(1)
+
+path_env = env.get("PATH", "/usr/local/bin:/usr/bin")
+for tool in ("wl-copy", "wl-paste"):
+    if shutil.which(tool, path=path_env) is None:
+        print(f"clipway-vmusr: {tool} not found in PATH ({path_env})", file=sys.stderr)
+        sys.exit(1)
+
+# ToolsSetupEnv() reads a native size_t length followed by NUL-terminated
+# NAME=VALUE entries.
+entries = [f"{key}={value}".encode() for key, value in env.items()]
+blob = b"".join(entry + b"\0" for entry in entries)
+
+with tempfile.TemporaryFile() as env_file:
+    env_file.write(struct.pack("@Q", len(blob)))
+    env_file.write(blob)
+    env_file.flush()
+    env_file.seek(0)
+    os.set_inheritable(env_file.fileno(), True)
+
+    args = [
+        "vmtoolsd",
+        "-n", "vmusr",
+        "--envFd", str(env_file.fileno()),
+        *extra_args,
+    ]
+    os.execvpe(vmtoolsd, args, env)
+PY

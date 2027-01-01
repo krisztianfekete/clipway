@@ -1,7 +1,10 @@
 # systemd --user unit for distros without the NixOS module. Mirrors module.nix:
 # starts with the graphical session, stays out of X11 sessions, and loads dndcp
 # alone with DISPLAY unset. ~/.local/lib/clipway must hold only a symlink to
-# libdndcp.so (see the README). Adjust the vmtoolsd path if yours differs.
+# libdndcp.so, and ~/.local/bin/clipway-vmusr must be installed from contrib/
+# (see the README). The launcher supplies the --envFd environment block that
+# stock vmtoolsd -n vmusr requires; set CLIPWAY_VMTOOLSD if vmtoolsd is not at
+# /usr/bin/vmtoolsd.
 [Unit]
 Description=clipway: open-vm-tools desktop daemon (Wayland clipboard backend)
 After=graphical-session.target
@@ -12,7 +15,7 @@ ConditionEnvironment=WAYLAND_DISPLAY
 Type=simple
 Environment=XDG_SESSION_TYPE=wayland
 UnsetEnvironment=DISPLAY
-ExecStart=/usr/bin/vmtoolsd -n vmusr --plugin-path %h/.local/lib/clipway
+ExecStart=%h/.local/bin/clipway-vmusr --plugin-path %h/.local/lib/clipway
 Restart=on-failure
 RestartSec=2
 
